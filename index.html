@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tasks</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f7f6;
+    --surface: #ffffff;
+    --border: #e8e8e6;
+    --text: #1a1a1a;
+    --text-muted: #8a8a88;
+    --accent: #4f6ef7;
+    --accent-light: #eef0ff;
+    --danger: #e05252;
+    --success: #3db87a;
+    --warn: #f0a030;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 8px rgba(0,0,0,.04);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+    font-size: 14px;
+  }
+
+  /* ══════════════════════
+     SIDEBAR — tab strip only
+  ══════════════════════ */
+  #sidebar {
+    width: 160px;
+    min-width: 160px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 10px;
+    gap: 4px;
+  }
+
+  .sidebar-tab {
+    width: 100%;
+    padding: 9px 14px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 8px;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transition: background .15s, color .15s;
+  }
+
+  .sidebar-tab:hover { background: var(--bg); color: var(--text); }
+
+  .sidebar-tab.active {
+    background: var(--accent-light);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .sidebar-tab svg { flex-shrink: 0; opacity: .7; }
+  .sidebar-tab.active svg { opacity: 1; }
+
+  /* ══════════════════════
+     MAIN AREA
+  ══════════════════════ */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .main-panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  .main-panel.hidden { display: none; }
+
+  /* ══════════════════════
+     PROJECTS VIEW
+  ══════════════════════ */
+  #projects-header {
+    padding: 20px 28px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  #projects-header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -.4px;
+  }
+
+  #projects-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── Project Card ── */
+  .project-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .project-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .project-color-bar {
+    width: 4px;
+    align-self: stretch;
+    border-radius: 99px;
+    flex-shrink: 0;
+  }
+
+  .project-card-title {
+    font-size: 15px;
+    font-weight: 700;
+    flex: 1;
+    letter-spacing: -.2px;
+  }
+
+  .project-card-dates {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .project-card-edit {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s, color .15s;
+    flex-shrink: 0;
+  }
+
+  .project-card-edit:hover { background: var(--bg); color: var(--text); }
+
+  .card-divider {
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Task Row ── */
+  .task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    transition: background .12s;
+    cursor: pointer;
+  }
+
+  .task-row:hover { background: #fafaf9; }
+  .task-row.completed { opacity: .5; }
+
+  .task-check {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color .15s, background .15s;
+  }
+
+  .task-check:hover { border-color: var(--accent); }
+  .task-check.done { background: var(--success); border-color: var(--success); }
+  .task-check.done::after {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 8px;
+    border: 2px solid #fff;
+    border-top: 0;
+    border-left: 0;
+    transform: rotate(45deg) translateY(-1px);
+  }
+
+  .task-row-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .task-row-title {
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  .task-row.completed .task-row-title {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .task-row-deadline {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .task-row-deadline.overdue { color: var(--danger); font-weight: 500; }
+  .task-row-deadline.soon { color: var(--warn); font-weight: 500; }
+
+  /* ── Day track inside task row ── */
+  .day-track {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .day-month-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    white-space: nowrap;
+    min-width: 22px;
+  }
+
+  .day-grid {
+    display: flex;
+    gap: 2px;
+  }
+
+  .day-cell {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    transition: background .1s, border-color .1s;
+    flex-shrink: 0;
+  }
+
+  .day-cell:hover { border-color: var(--proj-color, var(--accent)); }
+  .day-cell.checked { background: var(--proj-color, var(--accent)); border-color: var(--proj-color, var(--accent)); }
+  .day-cell.today-cell { border-color: var(--proj-color, var(--accent)); border-width: 2px; }
+  .task-row.completed .day-cell.checked { background: var(--success); border-color: var(--success); }
+
+  .day-count {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-width: 28px;
+  }
+
+  .task-row-delete {
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity .15s, background .15s, color .15s;
+    flex-shrink: 0;
+  }
+
+  .task-row:hover .task-row-delete { opacity: 1; }
+  .task-row-delete:hover { background: #fff0f0; color: var(--danger); }
+
+  /* ── Card footer / Add Task ── */
+  .card-add-task {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .12s, color .12s;
+  }
+
+  .card-add-task:hover { background: var(--bg); color: var(--accent); }
+
+  .card-add-task svg { flex-shrink: 0; }
+
+  /* ── Empty project card ── */
+  .card-empty {
+    padding: 16px;
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  /* ── Empty all-projects state ── */
+  .projects-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 12px;
+    color: var(--text-muted);
+  }
+
+  .projects-empty-icon { font-size: 48px; opacity: .2; }
+
+  /* ══════════════════════
+     CALENDAR VIEW
+  ══════════════════════ */
+  .cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .cal-title { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+
+  .cal-nav { display: flex; align-items: center; gap: 4px; }
+
+  .cal-nav-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s, color .15s;
+  }
+
+  .cal-nav-btn:hover { background: var(--bg); color: var(--text); }
+
+  .cal-today-btn {
+    padding: 5px 12px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all .15s;
+    margin-right: 8px;
+  }
+
+  .cal-today-btn:hover { background: var(--bg); color: var(--text); border-color: #ccc; }
+
+  .cal-body { flex: 1; overflow-y: auto; }
+
+  .cal-dow-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .cal-dow {
+    padding: 8px 0;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: var(--text-muted);
+  }
+
+  .cal-weeks { display: flex; flex-direction: column; }
+
+  .cal-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid var(--border);
+    min-height: 100px;
+    position: relative;
+  }
+
+  .cal-day-cell {
+    border-right: 1px solid var(--border);
+    padding: 6px 8px 4px;
+    background: var(--surface);
+    position: relative;
+    min-height: 80px;
+  }
+
+  .cal-day-cell:last-child { border-right: none; }
+  .cal-day-cell.other-month { background: var(--bg); }
+
+  /* ── Colored squares for checked tasks ── */
+  .cal-check-dots {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+  }
+
+  .cal-check-dot-row {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+
+  .cal-check-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+    cursor: default;
+  }
+
+  .cal-day-num {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2px;
+  }
+
+  .cal-day-cell.other-month .cal-day-num { color: #ccc; }
+  .cal-day-cell.today .cal-day-num {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 50%;
+  }
+
+  .cal-week-events {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 28px;
+    padding: 0 2px;
+    pointer-events: none;
+  }
+
+  .cal-event {
+    position: absolute;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: all;
+    cursor: pointer;
+    transition: filter .15s;
+    box-sizing: border-box;
+    border-radius: 0;
+  }
+
+  .cal-event:hover { filter: brightness(.9); }
+  .cal-event.starts { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+  .cal-event.ends   { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+
+  .cal-legend {
+    padding: 12px 28px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .cal-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .cal-legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ══════════════════════
+     BUTTONS
+  ══════════════════════ */
+  .btn {
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+  }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3d5ce6; }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover { background: var(--bg); color: var(--text); }
+  .btn-danger-ghost { background: transparent; color: var(--text-muted); }
+  .btn-danger-ghost:hover { background: #fff0f0; color: var(--danger); }
+
+  /* ══════════════════════
+     MODAL
+  ══════════════════════ */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border-radius: 14px;
+    width: 460px;
+    max-width: 95vw;
+    box-shadow: 0 8px 40px rgba(0,0,0,.15);
+    padding: 28px;
+    transform: translateY(8px);
+    transition: transform .2s;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+
+  .modal-header h3 { font-size: 17px; font-weight: 700; }
+
+  .modal-close {
+    background: var(--bg);
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s;
+  }
+
+  .modal-close:hover { background: var(--border); }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 6px;
+  }
+
+  .form-group input,
+  .form-group textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color .15s;
+    outline: none;
+  }
+
+  .form-group input:focus,
+  .form-group textarea:focus { border-color: var(--accent); }
+
+  .form-group textarea { resize: vertical; min-height: 72px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .color-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .color-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform .15s, border-color .15s;
+  }
+
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: var(--text); transform: scale(1.1); }
+
+  .modal-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #ccc; }
+</style>
+</head>
+<body>
+
+<!-- ══ Sidebar: tab strip only ══ -->
+<aside id="sidebar">
+  <button class="sidebar-tab active" data-tab="projects">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+      <rect x="1" y="1" width="5" height="5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+      <rect x="8" y="1" width="5" height="5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+      <rect x="1" y="8" width="5" height="5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+      <rect x="8" y="8" width="5" height="5" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    Projects
+  </button>
+  <button class="sidebar-tab" data-tab="calendar">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+      <rect x="1" y="2.5" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M1 6h12" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    Calendar
+  </button>
+</aside>
+
+<!-- ══ Main ══ -->
+<main id="main">
+
+  <!-- ── Projects View ── -->
+  <div class="main-panel" id="projects-view">
+    <div id="projects-header">
+      <h1>Projects</h1>
+      <button class="btn btn-primary" id="btn-new-project">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        New Project
+      </button>
+    </div>
+    <div id="projects-scroll">
+      <!-- rendered by JS -->
+    </div>
+  </div>
+
+  <!-- ── Calendar View ── -->
+  <div class="main-panel hidden" id="calendar-view">
+    <div class="cal-header">
+      <span class="cal-title" id="cal-title">April 2026</span>
+      <div class="cal-nav">
+        <button class="cal-today-btn" id="cal-today">Today</button>
+        <button class="cal-nav-btn" id="cal-prev">
+          <svg width="7" height="12" viewBox="0 0 7 12" fill="none">
+            <path d="M6 1L1 6l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button class="cal-nav-btn" id="cal-next">
+          <svg width="7" height="12" viewBox="0 0 7 12" fill="none">
+            <path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="cal-body">
+      <div class="cal-dow-row">
+        <div class="cal-dow">Sun</div><div class="cal-dow">Mon</div>
+        <div class="cal-dow">Tue</div><div class="cal-dow">Wed</div>
+        <div class="cal-dow">Thu</div><div class="cal-dow">Fri</div>
+        <div class="cal-dow">Sat</div>
+      </div>
+      <div class="cal-weeks" id="cal-weeks"></div>
+    </div>
+    <div class="cal-legend" id="cal-legend"></div>
+  </div>
+
+</main>
+
+<!-- ══ Modal: Project ══ -->
+<div class="modal-overlay" id="modal-project">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-project-title">New Project</h3>
+      <button class="modal-close" onclick="closeModal('modal-project')">×</button>
+    </div>
+    <div class="form-group">
+      <label>Project Name</label>
+      <input type="text" id="proj-name" placeholder="e.g. English Study">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="proj-desc" placeholder="What is this project about?"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Start Date</label>
+        <input type="date" id="proj-start">
+      </div>
+      <div class="form-group">
+        <label>End Date</label>
+        <input type="date" id="proj-end">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Color</label>
+      <div class="color-swatches" id="proj-colors"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost" id="btn-delete-project" style="display:none">Delete project</button>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="closeModal('modal-project')">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-project">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Modal: Task ══ -->
+<div class="modal-overlay" id="modal-task">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-task-title">New Task</h3>
+      <button class="modal-close" onclick="closeModal('modal-task')">×</button>
+    </div>
+    <div class="form-group">
+      <label>Task Title</label>
+      <input type="text" id="task-name" placeholder="e.g. Learn 50 new words">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="task-desc" placeholder="Details, notes, resources..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Deadline</label>
+      <input type="date" id="task-deadline">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger-ghost" id="btn-delete-task" style="display:none">Delete task</button>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="closeModal('modal-task')">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-task">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Constants ──
+  const COLORS = [
+    '#4f6ef7','#e05252','#3db87a','#f0a030',
+    '#9b59b6','#00acc1','#ff7043','#26a69a'
+  ];
+  const MONTH_NAMES = [
+    'January','February','March','April','May','June',
+    'July','August','September','October','November','December'
+  ];
+
+  // ── State ──
+  let state = { projects: [] };
+  let currentTab = 'projects';
+  let editingProjectId = null;
+  let editingTaskId = null;
+  let editingTaskProjectId = null;  // which project the task being edited belongs to
+  let selectedColorIdx = 0;
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth();
+
+  // ── Persistence ──
+  function save() { localStorage.setItem('todo-app-v1', JSON.stringify(state)); }
+
+  function load() {
+    const raw = localStorage.getItem('todo-app-v1');
+    if (raw) { try { state = JSON.parse(raw); } catch {} }
+    state.projects.forEach(p => {
+      // Migrate old `deadline` → `endDate`
+      if (p.deadline && !p.endDate) { p.endDate = p.deadline; delete p.deadline; }
+      if (p.colorIdx === undefined) p.colorIdx = 0;
+      // Migrate old `days` boolean array → `checkedDates` string array
+      (p.tasks || []).forEach(t => {
+        if (t.days && !t.checkedDates) {
+          const now = new Date();
+          const y = now.getFullYear();
+          const m = String(now.getMonth() + 1).padStart(2, '0');
+          t.checkedDates = t.days
+            .map((on, i) => on ? `${y}-${m}-${String(i + 1).padStart(2, '0')}` : null)
+            .filter(Boolean);
+          delete t.days;
+        }
+        if (!t.checkedDates) t.checkedDates = [];
+      });
+    });
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  // ── Date helpers ──
+  function parseDate(s) {
+    if (!s) return null;
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function toDateStr(d) {
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  function formatDateShort(s) {
+    if (!s) return '';
+    return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(parseDate(s));
+  }
+
+  function deadlineStatus(s) {
+    if (!s) return '';
+    const today = new Date(); today.setHours(0,0,0,0);
+    const diff = Math.round((parseDate(s) - today) / 86400000);
+    return diff < 0 ? 'overdue' : diff <= 3 ? 'soon' : '';
+  }
+
+  function deadlineLabel(s) {
+    if (!s) return '';
+    const today = new Date(); today.setHours(0,0,0,0);
+    const diff = Math.round((parseDate(s) - today) / 86400000);
+    if (diff < 0) return `Overdue ${-diff}d`;
+    if (diff === 0) return 'Due today';
+    if (diff === 1) return 'Due tomorrow';
+    if (diff <= 3) return `Due in ${diff}d`;
+    return formatDateShort(s);
+  }
+
+  function getProject(id) { return state.projects.find(p => p.id === id); }
+
+  // ── Tab switching ──
+  document.querySelectorAll('.sidebar-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('.sidebar-tab').forEach(b =>
+        b.classList.toggle('active', b === btn));
+      document.getElementById('projects-view').classList.toggle('hidden', currentTab !== 'projects');
+      document.getElementById('calendar-view').classList.toggle('hidden', currentTab !== 'calendar');
+      if (currentTab === 'calendar') renderCalendar();
+    });
+  });
+
+  // ══════════════════════════════
+  // PROJECTS VIEW
+  // ══════════════════════════════
+  function renderProjects() {
+    const scroll = document.getElementById('projects-scroll');
+
+    if (state.projects.length === 0) {
+      scroll.innerHTML = `
+        <div class="projects-empty">
+          <div class="projects-empty-icon">📋</div>
+          <p>No projects yet — create one to get started.</p>
+        </div>`;
+      return;
+    }
+
+    scroll.innerHTML = state.projects.map(p => renderProjectCard(p)).join('');
+  }
+
+  function renderProjectCard(p) {
+    const color = COLORS[p.colorIdx || 0];
+    const tasks = p.tasks || [];
+
+    const dateRange = (() => {
+      const parts = [];
+      if (p.startDate) parts.push(formatDateShort(p.startDate));
+      if (p.endDate) parts.push(formatDateShort(p.endDate));
+      return parts.length === 2 ? parts.join(' – ') : parts[0] || '';
+    })();
+
+    // Current month context for checkboxes
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth();
+    const daysInMonth = new Date(curY, curM + 1, 0).getDate();
+    const curMPad = String(curM + 1).padStart(2, '0');
+    const todayStr = toDateStr(now);
+    const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun',
+                         'Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    const taskRows = tasks.map((t, idx) => {
+      const checkedSet = new Set(t.checkedDates || []);
+      const checkedThisMonth = Array.from({length: daysInMonth}, (_, i) =>
+        checkedSet.has(`${curY}-${curMPad}-${String(i+1).padStart(2,'0')}`)
+      ).filter(Boolean).length;
+      const dlStatus = deadlineStatus(t.deadline);
+      const dlLabel = deadlineLabel(t.deadline);
+      const dayCells = Array.from({length: daysInMonth}, (_, i) => {
+        const day = i + 1;
+        const dateStr = `${curY}-${curMPad}-${String(day).padStart(2, '0')}`;
+        const on = checkedSet.has(dateStr);
+        const isToday = dateStr === todayStr;
+        return `<div class="day-cell ${on ? 'checked' : ''} ${isToday ? 'today-cell' : ''}"
+                     onclick="toggleDay(event,'${p.id}','${t.id}','${dateStr}')"
+                     title="${dateStr}"></div>`;
+      }).join('');
+
+      return `
+        ${idx > 0 ? '<div class="card-divider"></div>' : ''}
+        <div class="task-row ${t.completed ? 'completed' : ''}"
+             onclick="openEditTask('${p.id}','${t.id}')">
+          <div class="task-check ${t.completed ? 'done' : ''}"
+               onclick="toggleTask(event,'${p.id}','${t.id}')"></div>
+          <div class="task-row-body">
+            <div class="task-row-title">${esc(t.title)}</div>
+            ${dlLabel ? `<div class="task-row-deadline ${dlStatus}">${dlLabel}</div>` : ''}
+          </div>
+          <div class="day-track" style="--proj-color:${color}">
+            <span class="day-month-label">${MONTH_SHORT[curM]}</span>
+            <div class="day-grid">${dayCells}</div>
+            <span class="day-count">${checkedThisMonth}/${daysInMonth}</span>
+          </div>
+          <button class="task-row-delete"
+                  onclick="deleteTask(event,'${p.id}','${t.id}')"
+                  title="Delete task">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M1.5 3h9M4.5 3V2h3v1M3 3l.5 7h5L9 3"
+                    stroke="currentColor" stroke-width="1.4"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="project-card" id="card-${p.id}">
+        <div class="project-card-header">
+          <div class="project-color-bar" style="background:${color}"></div>
+          <h3 class="project-card-title">${esc(p.title)}</h3>
+          ${dateRange ? `<span class="project-card-dates">${dateRange}</span>` : ''}
+          <button class="project-card-edit"
+                  onclick="openEditProjectById('${p.id}')"
+                  title="Edit project">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+              <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z"
+                    stroke="currentColor" stroke-width="1.5"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+        <div class="card-divider"></div>
+        ${tasks.length > 0 ? taskRows : '<div class="card-empty">No tasks yet</div>'}
+        <div class="card-divider"></div>
+        <div class="card-add-task" onclick="openNewTask('${p.id}')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          Add Task
+        </div>
+      </div>`;
+  }
+
+  // Partial re-render of a single card (for day toggles, task completion)
+  function rerenderCard(projectId) {
+    const p = getProject(projectId);
+    if (!p) return;
+    const card = document.getElementById('card-' + projectId);
+    if (card) {
+      card.outerHTML = renderProjectCard(p);
+    } else {
+      renderProjects();
+    }
+  }
+
+  function render() {
+    renderProjects();
+    if (currentTab === 'calendar') renderCalendar();
+  }
+
+  // ── Toggle task completion ──
+  function toggleTask(e, projectId, taskId) {
+    e.stopPropagation();
+    const p = getProject(projectId);
+    const t = p.tasks.find(t => t.id === taskId);
+    if (!t) return;
+    t.completed = !t.completed;
+    save();
+    rerenderCard(projectId);
+  }
+
+  // ── Toggle day cell ──
+  function toggleDay(e, projectId, taskId, dateStr) {
+    e.stopPropagation();
+    const p = getProject(projectId);
+    const t = p.tasks.find(t => t.id === taskId);
+    if (!t) return;
+    if (!t.checkedDates) t.checkedDates = [];
+    const idx = t.checkedDates.indexOf(dateStr);
+    if (idx >= 0) t.checkedDates.splice(idx, 1);
+    else t.checkedDates.push(dateStr);
+    save();
+    rerenderCard(projectId);
+  }
+
+  // ── Delete task ──
+  function deleteTask(e, projectId, taskId) {
+    e.stopPropagation();
+    if (!confirm('Delete this task?')) return;
+    const p = getProject(projectId);
+    p.tasks = p.tasks.filter(t => t.id !== taskId);
+    save();
+    rerenderCard(projectId);
+  }
+
+  // ── Modal helpers ──
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) overlay.classList.remove('open');
+    });
+  });
+
+  // ── Color swatches ──
+  function buildColorSwatches() {
+    const container = document.getElementById('proj-colors');
+    container.innerHTML = COLORS.map((c, i) =>
+      `<div class="color-swatch ${i === selectedColorIdx ? 'selected' : ''}"
+            style="background:${c}"
+            onclick="selectColor(${i})"></div>`
+    ).join('');
+  }
+
+  function selectColor(idx) {
+    selectedColorIdx = idx;
+    document.querySelectorAll('.color-swatch').forEach((s, i) =>
+      s.classList.toggle('selected', i === idx));
+  }
+
+  // ── Open project modal ──
+  function openNewProject() {
+    editingProjectId = null;
+    selectedColorIdx = state.projects.length % COLORS.length;
+    document.getElementById('modal-project-title').textContent = 'New Project';
+    document.getElementById('proj-name').value = '';
+    document.getElementById('proj-desc').value = '';
+    document.getElementById('proj-start').value = '';
+    document.getElementById('proj-end').value = '';
+    document.getElementById('btn-delete-project').style.display = 'none';
+    buildColorSwatches();
+    openModal('modal-project');
+    setTimeout(() => document.getElementById('proj-name').focus(), 100);
+  }
+
+  function openEditProjectById(id) {
+    const p = getProject(id);
+    if (!p) return;
+    editingProjectId = p.id;
+    selectedColorIdx = p.colorIdx || 0;
+    document.getElementById('modal-project-title').textContent = 'Edit Project';
+    document.getElementById('proj-name').value = p.title;
+    document.getElementById('proj-desc').value = p.description || '';
+    document.getElementById('proj-start').value = p.startDate || '';
+    document.getElementById('proj-end').value = p.endDate || '';
+    document.getElementById('btn-delete-project').style.display = '';
+    buildColorSwatches();
+    openModal('modal-project');
+    setTimeout(() => document.getElementById('proj-name').focus(), 100);
+  }
+
+  // ── Save project ──
+  document.getElementById('btn-save-project').addEventListener('click', () => {
+    const title = document.getElementById('proj-name').value.trim();
+    if (!title) { document.getElementById('proj-name').focus(); return; }
+    const desc = document.getElementById('proj-desc').value.trim();
+    const startDate = document.getElementById('proj-start').value;
+    const endDate = document.getElementById('proj-end').value;
+
+    if (editingProjectId) {
+      const p = getProject(editingProjectId);
+      p.title = title; p.description = desc;
+      p.startDate = startDate; p.endDate = endDate;
+      p.colorIdx = selectedColorIdx;
+    } else {
+      state.projects.push({
+        id: uid(), title, description: desc,
+        startDate, endDate, colorIdx: selectedColorIdx, tasks: []
+      });
+    }
+    save();
+    closeModal('modal-project');
+    render();
+  });
+
+  // ── Delete project ──
+  document.getElementById('btn-delete-project').addEventListener('click', () => {
+    if (!confirm('Delete this project and all its tasks?')) return;
+    state.projects = state.projects.filter(p => p.id !== editingProjectId);
+    save();
+    closeModal('modal-project');
+    render();
+  });
+
+  // ── Open task modal ──
+  function openNewTask(projectId) {
+    editingTaskId = null;
+    editingTaskProjectId = projectId;
+    document.getElementById('modal-task-title').textContent = 'New Task';
+    document.getElementById('task-name').value = '';
+    document.getElementById('task-desc').value = '';
+    document.getElementById('task-deadline').value = '';
+    document.getElementById('btn-delete-task').style.display = 'none';
+    openModal('modal-task');
+    setTimeout(() => document.getElementById('task-name').focus(), 100);
+  }
+
+  function openEditTask(projectId, taskId) {
+    const p = getProject(projectId);
+    const t = p.tasks.find(t => t.id === taskId);
+    if (!t) return;
+    editingTaskId = taskId;
+    editingTaskProjectId = projectId;
+    document.getElementById('modal-task-title').textContent = 'Edit Task';
+    document.getElementById('task-name').value = t.title;
+    document.getElementById('task-desc').value = t.description || '';
+    document.getElementById('task-deadline').value = t.deadline || '';
+    document.getElementById('btn-delete-task').style.display = '';
+    openModal('modal-task');
+    setTimeout(() => document.getElementById('task-name').focus(), 100);
+  }
+
+  // ── Save task ──
+  document.getElementById('btn-save-task').addEventListener('click', () => {
+    const title = document.getElementById('task-name').value.trim();
+    if (!title) { document.getElementById('task-name').focus(); return; }
+    const desc = document.getElementById('task-desc').value.trim();
+    const deadline = document.getElementById('task-deadline').value;
+    const p = getProject(editingTaskProjectId);
+    if (!p) return;
+
+    if (editingTaskId) {
+      const t = p.tasks.find(t => t.id === editingTaskId);
+      t.title = title; t.description = desc; t.deadline = deadline;
+      if (!t.checkedDates) t.checkedDates = [];
+    } else {
+      p.tasks.push({
+        id: uid(), title, description: desc, deadline,
+        checkedDates: [], completed: false
+      });
+    }
+    save();
+    closeModal('modal-task');
+    rerenderCard(editingTaskProjectId);
+  });
+
+  // ── Delete task from modal ──
+  document.getElementById('btn-delete-task').addEventListener('click', () => {
+    if (!confirm('Delete this task?')) return;
+    const p = getProject(editingTaskProjectId);
+    p.tasks = p.tasks.filter(t => t.id !== editingTaskId);
+    save();
+    closeModal('modal-task');
+    rerenderCard(editingTaskProjectId);
+  });
+
+  // ══════════════════════════════
+  // CALENDAR
+  // ══════════════════════════════
+  function renderCalendar() {
+    document.getElementById('cal-title').textContent =
+      MONTH_NAMES[calMonth] + ' ' + calYear;
+
+    const today = new Date(); today.setHours(0,0,0,0);
+    const todayStr = toDateStr(today);
+    const firstOfMonth = new Date(calYear, calMonth, 1);
+    const lastOfMonth = new Date(calYear, calMonth + 1, 0);
+
+    const gridStart = new Date(firstOfMonth);
+    gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+
+    const weeks = [];
+    const cursor = new Date(gridStart);
+    while (true) {
+      const week = [];
+      for (let d = 0; d < 7; d++) {
+        week.push(new Date(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      weeks.push(week);
+      if (cursor > lastOfMonth && cursor.getDay() === 0) break;
+    }
+
+    const projects = state.projects.filter(p => p.startDate || p.endDate);
+
+    // Build date → [{color, projectTitle, taskTitle}] map from checkedDates
+    const dateCheckMap = {};
+    state.projects.forEach(p => {
+      const color = COLORS[p.colorIdx || 0];
+      (p.tasks || []).forEach(t => {
+        (t.checkedDates || []).forEach(d => {
+          if (!dateCheckMap[d]) dateCheckMap[d] = [];
+          dateCheckMap[d].push({ color, proj: p.title, task: t.title });
+        });
+      });
+    });
+
+    const weeksEl = document.getElementById('cal-weeks');
+    weeksEl.innerHTML = weeks.map(week => {
+      const wStart = toDateStr(week[0]);
+      const wEnd = toDateStr(week[6]);
+
+      const overlapping = projects.filter(p => {
+        const s = p.startDate || p.endDate;
+        const e = p.endDate || p.startDate;
+        return s <= wEnd && e >= wStart;
+      });
+
+      const lanes = assignLanes(overlapping, wStart, wEnd);
+
+      const dayCells = week.map(date => {
+        const ds = toDateStr(date);
+        const isOther = date.getMonth() !== calMonth;
+        const isToday = ds === todayStr;
+        const checks = dateCheckMap[ds] || [];
+        const dotsHtml = checks.length > 0
+          ? `<div class="cal-check-dots">${
+              checks.map(c =>
+                `<div class="cal-check-dot-row"><div class="cal-check-dot"
+                   style="background:${c.color}"
+                   title="${esc(c.proj)}: ${esc(c.task)}"></div></div>`
+              ).join('')
+            }</div>`
+          : '';
+        return `<div class="cal-day-cell ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}">
+          <div class="cal-day-num">${date.getDate()}</div>
+          ${dotsHtml}
+        </div>`;
+      }).join('');
+
+      const eventBars = lanes.flatMap((lane, li) =>
+        lane.map(ev => {
+          const p = ev.project;
+          const color = COLORS[p.colorIdx || 0];
+          const pS = p.startDate || p.endDate;
+          const pE = p.endDate || p.startDate;
+          const cS = pS < wStart ? wStart : pS;
+          const cE = pE > wEnd ? wEnd : pE;
+          const startDow = new Date(cS + 'T00:00:00').getDay();
+          const endDow = new Date(cE + 'T00:00:00').getDay();
+          const left = (startDow / 7 * 100).toFixed(3);
+          const width = ((endDow - startDow + 1) / 7 * 100).toFixed(3);
+          const top = li * 26;
+          const sc = pS >= wStart ? 'starts' : '';
+          const ec = pE <= wEnd ? 'ends' : '';
+          return `<div class="cal-event ${sc} ${ec}"
+            style="left:calc(${left}% + 2px);width:calc(${width}% - 4px);top:${top}px;background:${color}"
+            onclick="openEditProjectById('${p.id}')"
+            title="${esc(p.title)}">${esc(p.title)}</div>`;
+        })
+      ).join('');
+
+      return `<div class="cal-week">${dayCells}
+        <div class="cal-week-events">${eventBars}</div>
+      </div>`;
+    }).join('');
+
+    const legend = document.getElementById('cal-legend');
+    if (projects.length === 0) {
+      legend.innerHTML = `<span style="font-size:12px;color:var(--text-muted)">No projects with date ranges yet.</span>`;
+    } else {
+      legend.innerHTML = projects.map(p =>
+        `<div class="cal-legend-item" onclick="openEditProjectById('${p.id}')">
+          <div class="cal-legend-dot" style="background:${COLORS[p.colorIdx||0]}"></div>
+          <span>${esc(p.title)}</span>
+        </div>`
+      ).join('');
+    }
+  }
+
+  function assignLanes(events, wStart, wEnd) {
+    const sorted = events.map(p => {
+      const pS = p.startDate || p.endDate;
+      const pE = p.endDate || p.startDate;
+      const cS = pS < wStart ? wStart : pS;
+      const cE = pE > wEnd ? wEnd : pE;
+      return {
+        project: p,
+        startDow: new Date(cS + 'T00:00:00').getDay(),
+        endDow: new Date(cE + 'T00:00:00').getDay()
+      };
+    }).sort((a, b) => a.startDow - b.startDow);
+
+    const lanes = [];
+    sorted.forEach(ev => {
+      let placed = false;
+      for (let i = 0; i < lanes.length; i++) {
+        const last = lanes[i][lanes[i].length - 1];
+        if (last.endDow < ev.startDow) { lanes[i].push(ev); placed = true; break; }
+      }
+      if (!placed) lanes.push([ev]);
+    });
+    return lanes;
+  }
+
+  document.getElementById('cal-prev').addEventListener('click', () => {
+    if (--calMonth < 0) { calMonth = 11; calYear--; }
+    renderCalendar();
+  });
+  document.getElementById('cal-next').addEventListener('click', () => {
+    if (++calMonth > 11) { calMonth = 0; calYear++; }
+    renderCalendar();
+  });
+  document.getElementById('cal-today').addEventListener('click', () => {
+    const n = new Date();
+    calYear = n.getFullYear(); calMonth = n.getMonth();
+    renderCalendar();
+  });
+
+  // ── Button wiring ──
+  document.getElementById('btn-new-project').addEventListener('click', openNewProject);
+
+  document.getElementById('proj-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-save-project').click();
+  });
+  document.getElementById('task-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-save-task').click();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape')
+      document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+  });
+
+  function esc(s) {
+    return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Init ──
+  load();
+  render();
+</script>
+</body>
+</html>

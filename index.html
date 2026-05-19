@@ -669,9 +669,79 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
   ::-webkit-scrollbar-thumb:hover { background: #ccc; }
+
+  /* ══════════════════════
+     AUTH OVERLAY + SIDEBAR BOTTOM
+  ══════════════════════ */
+  #auth-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #auth-overlay.hidden { display: none; }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 32px;
+    width: 360px;
+    max-width: 90vw;
+  }
+  .auth-card h2 { font-size: 20px; margin-bottom: 8px; }
+  .auth-card p.auth-hint {
+    color: var(--text-muted); font-size: 13px; margin-bottom: 20px;
+    line-height: 1.5;
+  }
+  .auth-card input {
+    width: 100%; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    font: inherit; margin-bottom: 12px;
+  }
+  .auth-card input:focus { outline: none; border-color: var(--accent); }
+  .auth-card button {
+    width: 100%; padding: 10px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 8px;
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .auth-card button:disabled { opacity: 0.6; cursor: default; }
+  #auth-msg {
+    margin-top: 14px; font-size: 13px;
+    text-align: center; min-height: 18px;
+  }
+  #auth-msg.success { color: var(--success); }
+  #auth-msg.error { color: var(--danger); }
+
+  #sidebar-bottom { margin-top: auto; padding-top: 8px; }
+  #user-email {
+    padding: 6px 14px; font-size: 11px;
+    color: var(--text-muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #btn-signout {
+    width: 100%; padding: 9px 14px;
+    background: transparent; border: none;
+    color: var(--text-muted); cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 500;
+    text-align: left; border-radius: 8px;
+  }
+  #btn-signout:hover { background: var(--bg); color: var(--danger); }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+
+<!-- ══ Auth overlay ══ -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <h2>Sign in</h2>
+    <p class="auth-hint">Enter your email — we'll send a magic link. Click the link to sign in.</p>
+    <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email">
+    <button id="auth-send">Send magic link</button>
+    <div id="auth-msg"></div>
+  </div>
+</div>
 
 <!-- ══ Sidebar: tab strip only ══ -->
 <aside id="sidebar">
@@ -692,6 +762,10 @@
     </svg>
     Calendar
   </button>
+  <div id="sidebar-bottom">
+    <div id="user-email"></div>
+    <button id="btn-signout">Sign out</button>
+  </div>
 </aside>
 
 <!-- ══ Main ══ -->
@@ -861,7 +935,237 @@
   }
 
   function uid() {
+    // Use crypto.randomUUID() so the IDs match the uuid columns in Supabase
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
     return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  // ══════════════════════════════
+  // SUPABASE: client + auth + DB
+  // ══════════════════════════════
+  const SUPABASE_URL = 'https://igycpknglpfallftlrhf.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlneWNwa25nbHBmYWxsZnRscmhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NzMwNzMsImV4cCI6MjA5NDQ0OTA3M30.ovsFEt4ontdXH-Rw_vHPnYLHWsVxmA1i9guOwv9wY1g';
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let currentUser = null;
+
+  // Helper to surface DB errors without breaking the UI
+  function dbErr(label, error) {
+    if (!error) return;
+    console.error('[DB]', label, error);
+    alert(label + ' 실패: ' + (error.message || error));
+  }
+
+  // ── DB ↔ in-memory shape mapping ──
+  function dbProjectToLocal(row, tasksForP) {
+    return {
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      startDate: row.start_date || '',
+      endDate: row.end_date || '',
+      colorIdx: row.color_idx || 0,
+      tasks: tasksForP.map(dbTaskToLocal),
+    };
+  }
+  function dbTaskToLocal(row) {
+    return {
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      deadline: row.deadline || '',
+      checkedDates: row.checked_dates || [],
+      completed: !!row.completed,
+    };
+  }
+
+  // ── DB writes ──
+  async function dbCreateProject(p, sortOrder) {
+    const { error } = await sb.from('projects').insert({
+      id: p.id, user_id: currentUser.id,
+      title: p.title, description: p.description || '',
+      start_date: p.startDate || null,
+      end_date: p.endDate || null,
+      color_idx: p.colorIdx || 0,
+      sort_order: sortOrder,
+    });
+    dbErr('프로젝트 생성', error);
+  }
+  async function dbUpdateProject(p) {
+    const { error } = await sb.from('projects').update({
+      title: p.title, description: p.description || '',
+      start_date: p.startDate || null,
+      end_date: p.endDate || null,
+      color_idx: p.colorIdx || 0,
+      updated_at: new Date().toISOString(),
+    }).eq('id', p.id);
+    dbErr('프로젝트 수정', error);
+  }
+  async function dbDeleteProject(id) {
+    // Tasks cascade-delete via FK
+    const { error } = await sb.from('projects').delete().eq('id', id);
+    dbErr('프로젝트 삭제', error);
+  }
+  async function dbCreateTask(projectId, t, sortOrder) {
+    const { error } = await sb.from('tasks').insert({
+      id: t.id, user_id: currentUser.id, project_id: projectId,
+      title: t.title, description: t.description || '',
+      deadline: t.deadline || null,
+      checked_dates: t.checkedDates || [],
+      completed: !!t.completed,
+      sort_order: sortOrder,
+    });
+    dbErr('태스크 생성', error);
+  }
+  async function dbUpdateTask(t) {
+    const { error } = await sb.from('tasks').update({
+      title: t.title, description: t.description || '',
+      deadline: t.deadline || null,
+      checked_dates: t.checkedDates || [],
+      completed: !!t.completed,
+      updated_at: new Date().toISOString(),
+    }).eq('id', t.id);
+    dbErr('태스크 수정', error);
+  }
+  async function dbDeleteTask(id) {
+    const { error } = await sb.from('tasks').delete().eq('id', id);
+    dbErr('태스크 삭제', error);
+  }
+
+  // ── DB read: load all projects + tasks for current user ──
+  async function loadFromDB() {
+    const [{ data: projects, error: pErr }, { data: tasks, error: tErr }] = await Promise.all([
+      sb.from('projects').select('*').order('sort_order', { ascending: true }),
+      sb.from('tasks').select('*').order('sort_order', { ascending: true }),
+    ]);
+    if (pErr) { dbErr('프로젝트 로드', pErr); return; }
+    if (tErr) { dbErr('태스크 로드', tErr); return; }
+    state.projects = (projects || []).map(p =>
+      dbProjectToLocal(p, (tasks || []).filter(t => t.project_id === p.id))
+    );
+  }
+
+  // ── One-time migration of legacy localStorage data ──
+  async function maybeMigrateLocalStorage() {
+    const raw = localStorage.getItem('todo-app-v1');
+    if (!raw) return;
+    // Only offer migration when DB is empty for this user
+    if (state.projects.length > 0) return;
+    let legacy;
+    try { legacy = JSON.parse(raw); } catch { return; }
+    if (!legacy.projects || legacy.projects.length === 0) {
+      localStorage.removeItem('todo-app-v1');
+      return;
+    }
+    const ok = confirm(
+      `이 브라우저에 저장된 옛 데이터 ${legacy.projects.length}개 프로젝트를 클라우드로 옮길까요?`
+    );
+    if (!ok) return;
+    // Re-issue UUIDs so they fit the uuid columns
+    for (let i = 0; i < legacy.projects.length; i++) {
+      const lp = legacy.projects[i];
+      const newP = {
+        id: uid(),
+        title: lp.title || 'Untitled',
+        description: lp.description || '',
+        startDate: lp.startDate || '',
+        endDate: lp.endDate || lp.deadline || '',
+        colorIdx: lp.colorIdx || 0,
+        tasks: [],
+      };
+      await dbCreateProject(newP, i);
+      const ltasks = lp.tasks || [];
+      for (let j = 0; j < ltasks.length; j++) {
+        const lt = ltasks[j];
+        const newT = {
+          id: uid(),
+          title: lt.title || 'Untitled',
+          description: lt.description || '',
+          deadline: lt.deadline || '',
+          checkedDates: lt.checkedDates || [],
+          completed: !!lt.completed,
+        };
+        await dbCreateTask(newP.id, newT, j);
+        newP.tasks.push(newT);
+      }
+      state.projects.push(newP);
+    }
+    localStorage.removeItem('todo-app-v1');
+  }
+
+  // ══════════════════════════════
+  // AUTH FLOW
+  // ══════════════════════════════
+  function showAuthUI() {
+    document.getElementById('auth-overlay').classList.remove('hidden');
+    document.getElementById('user-email').textContent = '';
+  }
+  function hideAuthUI() {
+    document.getElementById('auth-overlay').classList.add('hidden');
+  }
+  function setAuthMsg(text, kind) {
+    const el = document.getElementById('auth-msg');
+    el.textContent = text;
+    el.className = kind || '';
+  }
+
+  async function handleSignIn() {
+    const email = document.getElementById('auth-email').value.trim();
+    if (!email) { setAuthMsg('이메일을 입력하세요.', 'error'); return; }
+    const btn = document.getElementById('auth-send');
+    btn.disabled = true;
+    setAuthMsg('전송 중...', '');
+    const { error } = await sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
+    btn.disabled = false;
+    if (error) {
+      setAuthMsg('실패: ' + error.message, 'error');
+    } else {
+      setAuthMsg('메일함을 확인하세요. 받은 링크를 누르면 로그인됩니다.', 'success');
+    }
+  }
+
+  async function handleSignOut() {
+    await sb.auth.signOut();
+    // Reset in-memory state; UI will switch via onAuthStateChange
+    state = { projects: [] };
+    render();
+  }
+
+  async function onSignedIn(user) {
+    currentUser = user;
+    document.getElementById('user-email').textContent = user.email || '';
+    hideAuthUI();
+    await loadFromDB();
+    await maybeMigrateLocalStorage();
+    render();
+  }
+
+  async function initAuth() {
+    document.getElementById('auth-send').addEventListener('click', handleSignIn);
+    document.getElementById('auth-email').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleSignIn();
+    });
+    document.getElementById('btn-signout').addEventListener('click', handleSignOut);
+
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) {
+      await onSignedIn(session.user);
+    } else {
+      showAuthUI();
+    }
+
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session && session.user) {
+        if (!currentUser || currentUser.id !== session.user.id) {
+          onSignedIn(session.user);
+        }
+      } else if (event === 'SIGNED_OUT') {
+        currentUser = null;
+        showAuthUI();
+      }
+    });
   }
 
   // ── Date helpers ──
@@ -1043,7 +1347,7 @@
   }
 
   // ── Toggle task completion ──
-  function toggleTask(e, projectId, taskId) {
+  async function toggleTask(e, projectId, taskId) {
     e.stopPropagation();
     const p = getProject(projectId);
     const t = p.tasks.find(t => t.id === taskId);
@@ -1051,10 +1355,11 @@
     t.completed = !t.completed;
     save();
     rerenderCard(projectId);
+    await dbUpdateTask(t);
   }
 
   // ── Toggle day cell ──
-  function toggleDay(e, projectId, taskId, dateStr) {
+  async function toggleDay(e, projectId, taskId, dateStr) {
     e.stopPropagation();
     const p = getProject(projectId);
     const t = p.tasks.find(t => t.id === taskId);
@@ -1065,16 +1370,18 @@
     else t.checkedDates.push(dateStr);
     save();
     rerenderCard(projectId);
+    await dbUpdateTask(t);
   }
 
   // ── Delete task ──
-  function deleteTask(e, projectId, taskId) {
+  async function deleteTask(e, projectId, taskId) {
     e.stopPropagation();
     if (!confirm('Delete this task?')) return;
     const p = getProject(projectId);
     p.tasks = p.tasks.filter(t => t.id !== taskId);
     save();
     rerenderCard(projectId);
+    await dbDeleteTask(taskId);
   }
 
   // ── Modal helpers ──
@@ -1135,36 +1442,44 @@
   }
 
   // ── Save project ──
-  document.getElementById('btn-save-project').addEventListener('click', () => {
+  document.getElementById('btn-save-project').addEventListener('click', async () => {
     const title = document.getElementById('proj-name').value.trim();
     if (!title) { document.getElementById('proj-name').focus(); return; }
     const desc = document.getElementById('proj-desc').value.trim();
     const startDate = document.getElementById('proj-start').value;
     const endDate = document.getElementById('proj-end').value;
 
+    let pendingDb;
     if (editingProjectId) {
       const p = getProject(editingProjectId);
       p.title = title; p.description = desc;
       p.startDate = startDate; p.endDate = endDate;
       p.colorIdx = selectedColorIdx;
+      pendingDb = dbUpdateProject(p);
     } else {
-      state.projects.push({
+      const newP = {
         id: uid(), title, description: desc,
         startDate, endDate, colorIdx: selectedColorIdx, tasks: []
-      });
+      };
+      const sortOrder = state.projects.length;
+      state.projects.push(newP);
+      pendingDb = dbCreateProject(newP, sortOrder);
     }
     save();
     closeModal('modal-project');
     render();
+    await pendingDb;
   });
 
   // ── Delete project ──
-  document.getElementById('btn-delete-project').addEventListener('click', () => {
+  document.getElementById('btn-delete-project').addEventListener('click', async () => {
     if (!confirm('Delete this project and all its tasks?')) return;
-    state.projects = state.projects.filter(p => p.id !== editingProjectId);
+    const deletedId = editingProjectId;
+    state.projects = state.projects.filter(p => p.id !== deletedId);
     save();
     closeModal('modal-project');
     render();
+    await dbDeleteProject(deletedId);
   });
 
   // ── Open task modal ──
@@ -1196,7 +1511,7 @@
   }
 
   // ── Save task ──
-  document.getElementById('btn-save-task').addEventListener('click', () => {
+  document.getElementById('btn-save-task').addEventListener('click', async () => {
     const title = document.getElementById('task-name').value.trim();
     if (!title) { document.getElementById('task-name').focus(); return; }
     const desc = document.getElementById('task-desc').value.trim();
@@ -1204,29 +1519,37 @@
     const p = getProject(editingTaskProjectId);
     if (!p) return;
 
+    let pendingDb;
     if (editingTaskId) {
       const t = p.tasks.find(t => t.id === editingTaskId);
       t.title = title; t.description = desc; t.deadline = deadline;
       if (!t.checkedDates) t.checkedDates = [];
+      pendingDb = dbUpdateTask(t);
     } else {
-      p.tasks.push({
+      const newT = {
         id: uid(), title, description: desc, deadline,
         checkedDates: [], completed: false
-      });
+      };
+      const sortOrder = p.tasks.length;
+      p.tasks.push(newT);
+      pendingDb = dbCreateTask(p.id, newT, sortOrder);
     }
     save();
     closeModal('modal-task');
     rerenderCard(editingTaskProjectId);
+    await pendingDb;
   });
 
   // ── Delete task from modal ──
-  document.getElementById('btn-delete-task').addEventListener('click', () => {
+  document.getElementById('btn-delete-task').addEventListener('click', async () => {
     if (!confirm('Delete this task?')) return;
+    const deletedId = editingTaskId;
     const p = getProject(editingTaskProjectId);
-    p.tasks = p.tasks.filter(t => t.id !== editingTaskId);
+    p.tasks = p.tasks.filter(t => t.id !== deletedId);
     save();
     closeModal('modal-task');
     rerenderCard(editingTaskProjectId);
+    await dbDeleteTask(deletedId);
   });
 
   // ══════════════════════════════
@@ -1402,8 +1725,10 @@
   }
 
   // ── Init ──
-  load();
+  // Render once with empty state so the DOM is ready, then initialize auth.
+  // initAuth() will show the login overlay or load DB data and re-render.
   render();
+  initAuth();
 </script>
 </body>
 </html>
